@@ -1,0 +1,15 @@
+/build*/
+/out/
+/.vs/
+**/Training/
+**/Validation/
+**/TrainerResults_*/
+*.v1
+*.tmp
+*.bak
+*.csv
+*save*.json
+imgui*.ini
+*.exe
+*.pdb
+*.user
