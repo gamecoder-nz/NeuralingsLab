@@ -3,8 +3,8 @@
 #include <imgui.h>
 
 inline void DrawValidation(const Lab::Dashboard& d,bool connected,bool received,bool& show) {
-    ImGui::SetNextWindowSize(ImVec2(395,415),ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowPos(ImVec2(860,24),ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(410,585),ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowPos(ImVec2(840,24),ImGuiCond_FirstUseEver);
     if(ImGui::Begin("Training & validation",&show)) {
         if(!connected) ImGui::TextDisabled("Disconnected - last received data");
         if(!received) ImGui::TextDisabled("Waiting for validation status...");
@@ -29,10 +29,34 @@ inline void DrawValidation(const Lab::Dashboard& d,bool connected,bool received,
                 }
                 ImGui::Text("Collision %.2f%%    Starvation %.2f%%",100.*s.collisions/s.trials,100.*s.starvation/s.trials);
                 ImGui::Text("%u / %u passed    %u reused",s.passed,s.brains,s.reused);
+                ImGui::Text("Best #%llu   %.1f%%    Top 10   %.1f%%",
+                    (unsigned long long)s.bestId,s.Peak(),s.Top());
+                ImGui::Text("At least 50%%   %u    Record   %.1f%%",s.half,100.*d.record/s.Count());
+                static int metric=0;
+                const char* labels[]={"Overall survival %","Best brain %","Top 10 mean %","Brains at or above 50%"};
+                ImGui::Combo("Trend",&metric,labels,4);
                 std::vector<float> series;
-                for(auto row:d.history) series.push_back(float(row.Survival()));
+                for(auto row:d.history)
+                    series.push_back(float(metric==0?row.Survival():metric==1?row.Peak():metric==2?row.Top():row.half));
                 if(series.size()>1)
-                    ImGui::PlotLines("##survival",series.data(),int(series.size()),0,"Survival %",0,100,ImVec2(-1,70));
+                    ImGui::PlotLines("##trend",series.data(),int(series.size()),0,labels[metric],0,100,ImVec2(-1,70));
+                if(ImGui::CollapsingHeader("Latest seed results",ImGuiTreeNodeFlags_DefaultOpen)) {
+                    ImGui::TextDisabled("Early = collision within one second");
+                    if(ImGui::BeginTable("Seeds",5,ImGuiTableFlags_RowBg|ImGuiTableFlags_ScrollY,ImVec2(0,145))) {
+                        for(auto name:{"Seed","Alive %","Hits","Starved","Early"}) ImGui::TableSetupColumn(name);
+                        ImGui::TableSetupScrollFreeze(0,1);
+                        ImGui::TableHeadersRow();
+                        unsigned id=d.firstSeed;
+                        for(auto cell:d.seeds) {
+                            ImGui::TableNextColumn(); ImGui::Text("%u",id++);
+                            ImGui::TableNextColumn(); ImGui::Text("%.1f",100.*cell.survived/s.brains);
+                            ImGui::TableNextColumn(); ImGui::Text("%u",cell.collision);
+                            ImGui::TableNextColumn(); ImGui::Text("%u",cell.starvation);
+                            ImGui::TableNextColumn(); ImGui::Text("%u",cell.early);
+                        }
+                        ImGui::EndTable();
+                    }
+                }
                 if(ImGui::BeginTable("Runs",4,ImGuiTableFlags_RowBg|ImGuiTableFlags_ScrollY,ImVec2(0,130))) {
                     ImGui::TableSetupColumn("World"); ImGui::TableSetupColumn("Survival");
                     ImGui::TableSetupColumn("Passed"); ImGui::TableSetupColumn("Reused");

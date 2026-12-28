@@ -42,6 +42,7 @@ int main() {
             Check(n.GetId()!=previous.Neuralings.at(index++).Id);
             Check(n.GetAge()==0 && n.GetFitness()==0 && n.GetGoodFoodCount()==0 &&
                   n.GetBadFoodCount()==0 && n.GetEnergy()==c.Neuralings.MaxEnergy);
+            Check(w.ClearRunway(n.GetPosition(),n.GetHeading()));
             for(auto& p:n.GetMesh()) Check(!w.IsSolid(p));
         });
         for(int i=0;i<60;++i) w.Update(1.f/60);

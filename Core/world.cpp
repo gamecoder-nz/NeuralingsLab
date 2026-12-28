@@ -77,7 +77,85 @@ void World::GenerateTerrain()
 
 }
 
-void World::CreateWorld()
+// A clear straight braking path is a feasible escape, not forced control.
+// The default body can coast for nine ticks, then brake to rest.
+float World::RunwayLength() const
+{
+    const auto& p = m_Config.Neuralings;
+    if (!std::isfinite(p.StartSpeed) || !std::isfinite(p.MinSpeed) || !std::isfinite(p.MaxSpeed) ||
+        p.MinSpeed>p.MaxSpeed || p.StartSpeed<0 || p.StartSpeed>p.MaxSpeed || !std::isfinite(p.Acceleration))
+        throw std::runtime_error("Invalid start speed or acceleration.");
+    const float v = p.StartSpeed;
+    if (!std::isfinite(v) || v < 0 || p.MinSpeed > 0 || !(p.Acceleration > 0))
+        throw std::runtime_error("Safe starts require forward speed, braking and zero minimum speed.");
+    return 0.15f*v + v*v/(2*p.Acceleration);
+}
+
+bool World::ClearRunway(const Eigen::Vector2f& start, float heading) const
+{
+    // Swept segment against obstacle rectangles expanded by 6 (furthest
+    // vertex is sqrt(34)). Include wrapped copies and clipped edge cells.
+    const float length = RunwayLength();
+    const Eigen::Vector2f delta(std::cos(heading)*length,std::sin(heading)*length);
+    const auto& dims = m_Config.World.Dimensions;
+    const float cell = float(m_Config.World.CellSize);
+    if (!std::isfinite(length) || length+6.01f >= dims.minCoeff() || dims.minCoeff() <= 12)
+        throw std::runtime_error("Spawn runway exceeds supported world size.");
+    for (int y=0; y<m_GridHeight; ++y) {
+        for (int x=0; x<m_GridWidth; ++x) {
+            if (!m_SolidGrid[y*m_GridWidth+x]) continue;
+            for(int oy=-1; oy<=1; ++oy) for(int ox=-1; ox<=1; ++ox) {
+                float first=0, last=1;
+                for(int a=0; a<2; ++a) {
+                    float edge=(a?y:x)*cell;
+                    float offset=(a?oy:ox)*dims[a]-start[a];
+                    float lo=edge+offset-6.001f;
+                    float hi=std::min(edge+cell,dims[a])+offset+6.001f;
+                    if (std::abs(delta[a])<1e-6f) {
+                        if (lo>0 || hi<0) { first=2; break; }
+                    } else {
+                        float u=lo/delta[a], v=hi/delta[a];
+                        first=std::max(first,std::min(u,v));
+                        last=std::min(last,std::max(u,v));
+                        if(first>last) break;
+                    }
+                }
+                if(first<=last) return false;
+            }
+        }
+    }
+    return true;
+}
+
+void World::PrepareSpawn(Neuraling& agent) const
+{
+    // Try the original heading first. No extra RNG draws, even on fallback.
+    auto tryPoint=[&](Eigen::Vector2f point) {
+        constexpr float turn=2*std::numbers::pi_v<float>;
+        for(int i=0;i<32;++i) {
+            int step=(i%2 ? 1 : -1)*((i+1)/2);
+            float h=agent.m_Heading+turn*step/32;
+            if(h<0) h+=turn;
+            if(h>=turn) h-=turn;
+            if(!ClearRunway(point,h)) continue;
+            agent.m_Position=agent.m_LastPosition=point;
+            agent.m_Heading=h;
+            agent.UpdateMesh();
+            return true;
+        }
+        return false;
+    };
+    if(tryPoint(agent.m_Position)) return;
+    const float cell=float(m_Config.World.CellSize);
+    for(int y=0;y<m_GridHeight;++y) for(int x=0;x<m_GridWidth;++x) {
+        Eigen::Vector2f point((x+0.5f)*cell,(y+0.5f)*cell);
+        if((point.array()<m_Config.World.Dimensions.array()).all() &&
+           IsSpawnAreaClear(point,8) && tryPoint(point)) return;
+    }
+    throw std::runtime_error("No clear spawn runway in this world.");
+}
+
+void World::CreateWorld(bool safeStarts)
 {
     GenerateTerrain();
     m_EnvironmentStart = 0;
@@ -99,6 +177,7 @@ void World::CreateWorld()
             GetValidNeuralingSpawnPosition(),
             m_Config
         ));
+        if (safeStarts) PrepareSpawn(*m_Neuralings.back());
     }
 
     for (int32_t i = 0; i < m_Config.World.FoodAmount; ++i)
@@ -116,6 +195,7 @@ void World::RotateEnvironment()
     {
         auto n = std::make_unique<Neuraling>(
             this, layout.GetValidNeuralingSpawnPosition(), m_Config);
+        layout.PrepareSpawn(*n);
         *n->GetBrain() = *old->GetBrain();
         fresh.push_back(std::move(n));
     }
@@ -365,6 +445,7 @@ void World::BreedReplacement(Neuraling* neuralingToReplace)
     const Eigen::Vector2f spawnPosition = GetValidNeuralingSpawnPosition();
     auto child = std::make_unique<Neuraling>(this, spawnPosition, m_Config);
 
+    PrepareSpawn(*child);
     if (ranked.size() >= 2)
     {
         const int32_t tournamentSize = std::clamp(

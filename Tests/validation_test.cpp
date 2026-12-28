@@ -1,3 +1,4 @@
+#include "../Server/recheck.hpp"
 #include "../Server/validation.hpp"
 #include <atomic>
 #include <cassert>
@@ -45,6 +46,10 @@ int main() {
         auto wire=d.Encode();
         Lab::Dashboard incoming;
         assert(incoming.Decode(wire) && incoming.history[1].Survival()==50);
+        assert(incoming.history[1].Peak()==100 && incoming.history[1].Top()==50);
+        assert(incoming.history[1].half==1 && incoming.record==Training::Trials);
+        assert(incoming.seeds.size()==Training::Trials && incoming.seeds[0].early==1);
+        assert(incoming.seeds[0].survived==1 && incoming.firstSeed==Training::Seed);
         wire.push_back('x'); assert(!incoming.Decode(wire));
     }
     {
@@ -63,6 +68,26 @@ int main() {
         assert(d.history[0].trials==2*Training::Trials);
         assert(fs::exists(job/"results"/"rankings.csv"));
         assert(fs::exists(job/"results"/"validated_brains.v1"));
+    }
+    {
+        auto src=fs::path("replay/old/env-240");
+        fs::create_directories(src/"results");
+        std::ofstream(src/"results/rankings.csv")<<"rank,brain_id\n";
+        std::ofstream("replay/old/history.csv")<<"240,100,2000,433,1459,108,0,86,21.65\n";
+        Ancestry::BrainLibrary original(src/"candidates.v1");
+        for(int i=0;i<100;++i) {
+            b.genes.fill(.04f*i);
+            assert(original.Consider(b));
+        }
+        assert(original.Save());
+        assert(Lab::Import240("replay/new",241));
+        assert(!Lab::Import240("replay/new",241));
+        Lab::Validator replay("replay/new",fake);
+        auto d=Wait(replay,1);
+        assert(d.history.front().environment==240 && d.history.front().brains==100);
+        assert(d.history.front().Top()==10 && d.history.front().reused==0);
+        assert(fs::exists("replay/new/env-240/results/seeds.csv"));
+        assert(!fs::exists("replay/old/env-240/results/seeds.csv"));
     }
     fs::current_path(cwd);
     fs::remove_all(dir);

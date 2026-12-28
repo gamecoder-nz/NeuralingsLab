@@ -1,3 +1,4 @@
+#include "recheck.hpp"
 #include "validation.hpp"
 #include "server.hpp"
 #include "../Core/training_parameters.hpp"
@@ -34,18 +35,20 @@ int main(int argc, char** argv)
     constexpr auto SAVE_INTERVAL = std::chrono::minutes(5);
 
     bool runAsFastAsPossible = true;
-    bool create=false;
+    bool create=false, recheck=false;
     constexpr unsigned interval=Training::SecondsPerWorld;
     for(int i=1; i<argc; ++i) {
         std::string_view arg(argv[i]);
         if(arg=="--realtime") runAsFastAsPossible=false;
+        else if(arg=="--recheck-240") recheck=true;
         else if(arg=="--new") create=true;
         else if(arg!="--training") {
-            std::cerr<<"Usage: NeuralingsServer [--new] [--realtime]\n";
+            std::cerr<<"Usage: NeuralingsServer [--new | --recheck-240] [--realtime]\n";
             return 1;
         }
     }
 
+    if(create && recheck) return 1;
     std::signal(SIGINT, SignalHandler);
     std::signal(SIGTERM, SignalHandler);
 
@@ -101,7 +104,9 @@ int main(int argc, char** argv)
         Ancestry::BrainLibrary archive;
         if(!archive.Summary().healthy) throw std::runtime_error("Check the training archive before restarting.");
         std::cout << "Validation results: " << (fs::current_path() / "Validation" / LAB_CONDITIONS) << std::endl;
-        Lab::Validator validator(fs::path("Validation") / LAB_CONDITIONS);
+        const auto group=fs::path("Validation") / LAB_CONDITIONS;
+        if(recheck) Lab::Import240(group,world.EnvironmentNumber());
+        Lab::Validator validator(group);
         double lastScan = world.GetSimulationTime();
         Ancestry::Collect(archive,world);
         auto catalogue = archive.Summary().Encode();

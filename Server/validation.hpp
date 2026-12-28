@@ -32,7 +32,7 @@ class Validator {
         std::lock_guard guard(mutex);
         ++dashboard.errors;
     }
-    void Publish() {
+    void Publish(const std::vector<SeedStats>& seeds) {
         auto index=Output(root/"validated.tmp");
         index<<"environment,brain_id,archive\n";
         for(auto& [key,where]:promoted)
@@ -40,13 +40,16 @@ class Validator {
         index.close();
         fs::rename(root/"validated.tmp",root/"validated.csv");
         auto file=Output(root/"history.tmp");
-        file<<"environment,brains,trials,survived,collision,starvation,qualified,reused,survival_pct\n";
+        file<<"environment,brains,trials,survived,collision,starvation,qualified,reused,survival_pct,best_id,best_pct,top10_pct,at_least_half\n";
         for(auto s:history)
             file<<s.environment<<','<<s.brains<<','<<s.trials<<','<<s.survived<<','<<s.collisions<<','
-                <<s.starvation<<','<<s.passed<<','<<s.reused<<','<<s.Survival()<<'\n';
+                <<s.starvation<<','<<s.passed<<','<<s.reused<<','<<s.Survival()<<','<<s.bestId<<','<<s.Peak()<<','<<s.Top()<<','<<s.half<<'\n';
         file.close();
         fs::rename(root/"history.tmp",root/"history.csv");
         std::lock_guard guard(mutex);
+        dashboard.seeds=seeds;
+        dashboard.firstSeed=Training::Seed;
+        for(auto& row:history) dashboard.record=std::max(dashboard.record,row.best);
         dashboard.promoted=static_cast<unsigned>(promoted.size());
         dashboard.history.assign(history.size()>100 ? history.end()-100 : history.begin(),history.end());
     }
@@ -57,6 +60,7 @@ class Validator {
         Ancestry::BrainLibrary bank(dir/"candidates.v1");
         if(!bank.Summary().healthy || bank.Entries().empty())
             throw std::runtime_error("Invalid checkpoint "+dir.string());
+        std::vector<SeedStats> seeds(Trials);
         Summary summary;
         summary.environment=env;
         summary.brains=static_cast<unsigned>(bank.Entries().size());
@@ -109,6 +113,11 @@ class Validator {
                     std::lock_guard guard(mutex);
                     dashboard.done=++completed;
                 }
+                auto& cell=seeds[i];
+                cell.survived+=t.outcome==Outcome::Survived;
+                cell.collision+=t.outcome==Outcome::Collision;
+                cell.starvation+=t.outcome==Outcome::Starvation;
+                cell.early+=t.outcome==Outcome::Collision && t.ticks<=60;
                 batch.push_back(t);
                 r.Add(t);
             }
@@ -117,18 +126,30 @@ class Validator {
             summary.starvation+=r.starved;
             summary.collisions+=r.collisions;
             summary.passed+=r.Pass(Trials,Seconds);
+            summary.half+=2u*r.survived>=Trials;
             ranked.push_back(r);
         }
         if(!restore) {
             raw.close();
             log.close();
+            auto bySeed=Output(work/"seeds.csv");
+            bySeed<<"seed,survived,collision,starvation,collision_first_second\n";
+            for(unsigned i=0;i<Trials;++i) {
+                const auto& s=seeds[i];
+                bySeed<<Seed+i<<','<<s.survived<<','<<s.collision<<','<<s.starvation<<','<<s.early<<'\n';
+            }
+            bySeed.close();
             Report(work,ranked,Trials,Seconds);
             fs::rename(work,out);
         }
         for(auto& r:ranked) if(r.Pass(Trials,Seconds))
             promoted.try_emplace(Key{r.brain->genes,r.brain->body},env,r.brain->info.id);
+        std::stable_sort(ranked.begin(),ranked.end(),[](const Result& a,const Result& b){return a.Rank()>b.Rank();});
+        summary.bestId=ranked.front().brain->info.id;
+        summary.best=ranked.front().survived;
+        for(size_t i=0;i<std::min<size_t>(10,ranked.size());++i) summary.topWins+=ranked[i].survived;
         history.push_back(summary);
-        Publish();
+        Publish(seeds);
         std::cout<<"Validation env "<<env<<": "<<summary.survived<<"/"<<summary.trials
                  <<" survived, "<<summary.passed<<" qualified, "<<summary.reused<<" reused."<<std::endl;
     }

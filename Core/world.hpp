@@ -24,7 +24,9 @@ public:
     explicit World(const Config& config);
     ~World(); // Defined in world.cpp, where Neuraling is a complete type.
 
-    void CreateWorld();
+    void CreateWorld(bool safeStarts = true);
+    bool ClearRunway(const Eigen::Vector2f& position, float heading) const;
+    float RunwayLength() const;
     void Update(float delta);
     void RotateEnvironment();
     uint64_t EnvironmentNumber() const { return m_EnvironmentNumber; }
@@ -75,6 +77,7 @@ private:
     void BreedReplacement(Neuraling* neuralingToReplace);
 
     void GenerateTerrain();
+    void PrepareSpawn(Neuraling& agent) const;
     void DropFoodPellet();
     bool IsSpawnAreaClear(const Eigen::Vector2f& position, float radius) const;
     Eigen::Vector2f GetValidNeuralingSpawnPosition();

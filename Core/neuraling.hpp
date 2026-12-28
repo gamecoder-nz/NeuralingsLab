@@ -16,6 +16,7 @@ class World;
 
 class Neuraling
 {
+    friend class World;
 public:
     Neuraling(World* world, Eigen::Vector2f spawnPosition, const Config& config);
     ~Neuraling();
