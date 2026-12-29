@@ -1,4 +1,5 @@
 #pragma once
+#include "selection_stats.hpp"
 #include <cstdint>
 #include <sstream>
 #include <iomanip>
@@ -25,18 +26,26 @@ struct Dashboard {
     uint64_t active{}, next{};
     unsigned queued{}, done{}, total{}, promoted{}, errors{};
     std::vector<Summary> history;
+    std::vector<SelectionStats> selection;
+    unsigned ReuseStreak() const {
+        unsigned n=0;
+        for(auto i=history.rbegin();i!=history.rend() && i->reused==i->brains;++i) ++n;
+        return n;
+    }
     uint32_t firstSeed{};
     unsigned record{};
     std::vector<SeedStats> seeds;
     std::vector<uint8_t> Encode() const {
         std::ostringstream out;
         out.imbue(std::locale::classic());
-        out<<"LAB86 "<<active<<' '<<next<<' '<<queued<<' '<<done<<' '<<total<<' '<<promoted<<' '<<errors<<' '<<history.size()<<'\n';
+        out<<"LAB87 "<<active<<' '<<next<<' '<<queued<<' '<<done<<' '<<total<<' '<<promoted<<' '<<errors<<' '<<history.size()<<'\n';
         for(auto s:history)
             out<<s.environment<<' '<<s.brains<<' '<<s.trials<<' '<<s.survived<<' '<<s.collisions<<' '
                <<s.starvation<<' '<<s.passed<<' '<<s.reused<<' '<<s.bestId<<' '<<s.best<<' '<<s.topWins<<' '<<s.half<<'\n';
         out<<firstSeed<<' '<<record<<' '<<seeds.size()<<'\n';
         for(auto s:seeds) out<<s.survived<<' '<<s.collision<<' '<<s.starvation<<' '<<s.early<<'\n';
+        out<<selection.size()<<'\n';
+        for(auto& s:selection) out<<s<<'\n';
         auto text=out.str();
         return {text.begin(),text.end()};
     }
@@ -48,7 +57,7 @@ struct Dashboard {
         unsigned n;
         std::string version;
         if(!(in>>version>>d.active>>d.next>>d.queued>>d.done>>d.total>>d.promoted>>d.errors>>n)
-           || version!="LAB86" || n>100 || d.done>d.total) return false;
+           || version!="LAB87" || n>100 || d.done>d.total) return false;
         for(unsigned i=0;i<n;++i) {
             Summary s;
             if(!(in>>s.environment>>s.brains>>s.trials>>s.survived>>s.collisions>>s.starvation>>s.passed>>s.reused
@@ -67,6 +76,9 @@ struct Dashboard {
                s.early>s.collision) return false;
             d.seeds.push_back(s);
         }
+        if(!(in>>n) || n>100) return false;
+        d.selection.resize(n);
+        for(auto& row:d.selection) if(!(in>>row)) return false;
         in>>std::ws;
         if(!in.eof()) return false;
         *this=std::move(d);

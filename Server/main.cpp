@@ -106,9 +106,10 @@ int main(int argc, char** argv)
         std::cout << "Validation results: " << (fs::current_path() / "Validation" / LAB_CONDITIONS) << std::endl;
         const auto group=fs::path("Validation") / LAB_CONDITIONS;
         if(recheck) Lab::Import240(group,world.EnvironmentNumber());
+        Lab::Selector selection(group,archive,world.EnvironmentNumber());
         Lab::Validator validator(group);
         double lastScan = world.GetSimulationTime();
-        Ancestry::Collect(archive,world);
+        Ancestry::Collect(selection,world);
         auto catalogue = archive.Summary().Encode();
         std::cout << "Archived candidate brains: " << archive.Entries().size() << "\n";
 
@@ -167,7 +168,7 @@ int main(int argc, char** argv)
 
             if (world.GetSimulationTime() - lastScan >= Ancestry::Interval)
             {
-                Ancestry::Collect(archive,world);
+                Ancestry::Collect(selection,world);
                 lastScan = world.GetSimulationTime();
                 catalogue = archive.Summary().Encode();
             }
@@ -176,7 +177,8 @@ int main(int argc, char** argv)
             if (!paused && world.EnvironmentAge() >= interval)
             {
                 if (lastScan != world.GetSimulationTime())
-                    Ancestry::Collect(archive,world);
+                    Ancestry::Collect(selection,world);
+                selection.Finish(archive);
                 catalogue = archive.Summary().Encode();
                 validator.Checkpoint(world.EnvironmentNumber(),archive);
                 rotate();
@@ -189,7 +191,10 @@ int main(int argc, char** argv)
                     interval - world.EnvironmentAge(), paused.load()))
             {
                 server.BroadcastTimer(timer.status);
-                server.BroadcastValidation(validator.Status(world.EnvironmentNumber()).Encode());
+                auto status=validator.Status(world.EnvironmentNumber());
+                const auto& selections=selection.History();
+                status.selection.assign(selections.size()>100 ? selections.end()-100 : selections.begin(),selections.end());
+                server.BroadcastValidation(status.Encode());
             }
 
             // Coalesce simultaneous requests and limit historical traffic independently of snapshots.
@@ -233,7 +238,7 @@ int main(int argc, char** argv)
 
         std::cout << "Stopping server...\n";
         world.SaveToJson();
-        Ancestry::Collect(archive,world);
+        Ancestry::Collect(selection,world);
         server.Stop();
         std::cout << "Final save complete.\n";
     }

@@ -1,3 +1,4 @@
+#include "../Server/selection.hpp"
 #include "../Server/recheck.hpp"
 #include "../Server/validation.hpp"
 #include <atomic>
@@ -88,6 +89,44 @@ int main() {
         assert(d.history.front().Top()==10 && d.history.front().reused==0);
         assert(fs::exists("replay/new/env-240/results/seeds.csv"));
         assert(!fs::exists("replay/old/env-240/results/seeds.csv"));
+    }
+    // Regression: all 100 slots have already been tested, then lower-fitness
+    // recent candidates must be able to enter without flushing the trial cache.
+    {
+        fs::create_directory("turnover");
+        fs::current_path("turnover");
+        Ancestry::BrainLibrary initial;
+        for(int i=0;i<100;++i) {
+            b.genes.fill(.04f*i); b.info.fitness=10000+i;
+            assert(initial.Consider(b));
+        }
+        assert(initial.Save());
+        {
+            Lab::Validator first("checks",fake);
+            first.Checkpoint(step,initial);
+            auto d=Wait(first,1);
+            assert(d.history.back().reused==0);
+        }
+        auto before=calls.load();
+        Lab::Selector selection("checks",initial,step+1);
+        assert(selection.Begin(step+1,50000));
+        for(int i=0;i<100;++i) {
+            b.genes.fill(-.04f*(i+1)); b.info.fitness=100+i;
+            selection.Observe(b);
+        }
+        selection.SaveScan();
+        selection.Finish(initial);
+        {
+            Lab::Validator next("checks",fake);
+            next.Checkpoint(2*step,initial);
+            auto d=Wait(next,2);
+            assert(d.history.back().reused==50 && d.promoted==51);
+            assert(calls==before+50*Training::Trials);
+            d.selection=selection.History();
+            Lab::Dashboard viewer;
+            assert(viewer.Decode(d.Encode()) && viewer.selection.back().admitted==50);
+        }
+        fs::current_path("..");
     }
     fs::current_path(cwd);
     fs::remove_all(dir);

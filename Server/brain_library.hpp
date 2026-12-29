@@ -48,6 +48,19 @@ public:
             healthy = false;
         }
     }
+    uint64_t NextId() const {return next;}
+    void ReplaceSelection(std::vector<BrainGenome> selected, uint64_t serial) {
+        if(locked || selected.size()>Capacity || serial<next)
+            throw std::runtime_error("Invalid selection state");
+        std::set<uint64_t> ids;
+        for(auto& b:selected) if(!b.Valid() || !b.info.id || b.info.id>=serial ||
+                                    !ids.insert(b.info.id).second)
+            throw std::runtime_error("Invalid candidate or duplicate ID");
+        entries=std::move(selected);
+        next=serial;
+        dirty=true;
+        if(!Save()) throw std::runtime_error("Cannot persist selected candidates");
+    }
     const auto& Entries() const { return entries; }
     Catalogue Summary() const {
         Catalogue result;
