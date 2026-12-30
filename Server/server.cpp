@@ -105,6 +105,14 @@ private:
     {
         const PacketType type = static_cast<PacketType>(m_ReadHeader.Type);
 
+        if (type==PacketType::ReplayRequest && m_Owner.m_ReplayHandler)
+        {
+            m_Owner.m_ReplayHandler(m_ReadPayload,[weak=weak_from_this()](std::vector<uint8_t> bytes) {
+                if(auto self=weak.lock())
+                    self->Send(std::make_shared<std::vector<uint8_t>>(NetworkProtocol::MakePacket(PacketType::ReplayData,bytes)));
+            });
+            return;
+        }
         Server::CommandHandler handler;
         {
             std::scoped_lock lock(m_Owner.m_HandlerMutex);

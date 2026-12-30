@@ -1,3 +1,5 @@
+#include "holdout.hpp"
+#include "replay_service.hpp"
 #include "recheck.hpp"
 #include "validation.hpp"
 #include "server.hpp"
@@ -108,6 +110,11 @@ int main(int argc, char** argv)
         if(recheck) Lab::Import240(group,world.EnvironmentNumber());
         Lab::Selector selection(group,archive,world.EnvironmentNumber());
         Lab::Validator validator(group);
+        Lab::Holdout holdout(group,world.EnvironmentNumber());
+        auto replay=std::make_shared<Lab::ReplayService>(group);
+        server.SetReplayHandler([replay](const auto& data,auto deliver) {
+            replay->Request(data,std::move(deliver));
+        });
         double lastScan = world.GetSimulationTime();
         Ancestry::Collect(selection,world);
         auto catalogue = archive.Summary().Encode();
@@ -195,6 +202,7 @@ int main(int argc, char** argv)
                 const auto& selections=selection.History();
                 status.selection.assign(selections.size()>100 ? selections.end()-100 : selections.begin(),selections.end());
                 server.BroadcastValidation(status.Encode());
+                server.BroadcastIndependent(holdout.Status(world.EnvironmentNumber()).Encode());
             }
 
             // Coalesce simultaneous requests and limit historical traffic independently of snapshots.

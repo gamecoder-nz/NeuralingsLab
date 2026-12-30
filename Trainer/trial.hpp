@@ -34,6 +34,11 @@ public:
     }
 
     static Trial Run(const Ancestry::BrainGenome& genome, uint32_t seed, int seconds) {
+        return Trace(genome,seed,seconds,[](int,const World&,const Neuraling&){});
+    }
+
+    template<class Capture>
+    static Trial Trace(const Ancestry::BrainGenome& genome,uint32_t seed,int seconds,Capture capture) {
         RandomGenerator::GetInstance().SeedForTrial(seed);
         Config config = Configuration(genome);
         World world(config);
@@ -55,6 +60,7 @@ public:
         Trial t;
         constexpr float dt = 1.0f/60.0f;
         while (t.ticks < seconds*60) {
+            capture(t.ticks,world,n);
             ++t.ticks;
             n.Update(dt);
             const auto& mesh = n.GetMesh();
@@ -75,6 +81,7 @@ public:
         }
         t.good=n.GetGoodFoodCount();
         t.bad=n.GetBadFoodCount();
+        capture(t.ticks,world,n);
         return t;
     }
 };

@@ -14,6 +14,7 @@
 #include <string>
 
 #include "client.hpp"
+#include "replay_ui.hpp"
 #include "statistics.hpp"
 #include "brain_library_ui.hpp"
 #include <chrono>
@@ -116,6 +117,7 @@ int main(int argc, char** argv)
     auto lastStatisticsRequest = std::chrono::steady_clock::now() - std::chrono::seconds(5);
 
     Lab::Dashboard dashboard;
+    ReplayUI replay;
     bool showValidation=true, receivedValidation=false;
     while (running)
     {
@@ -200,8 +202,11 @@ int main(int argc, char** argv)
         if (showBrains)
             DrawBrainLibrary(showBrains, catalogue, receivedCatalogue, client.IsConnected());
         if (client.TakeValidation(dashboard)) receivedValidation=true;
+        replay.Draw(client);
         if (showValidation) DrawValidation(dashboard,client.IsConnected(),receivedValidation,showValidation);
         ImGui::Begin("Server");
+        ImGui::Checkbox("Independent validation",&replay.panel);
+        ImGui::Checkbox("Trial replay",&replay.open);
         ImGui::Checkbox("Training & validation",&showValidation);
         if (client.IsConnected())
         {

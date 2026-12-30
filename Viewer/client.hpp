@@ -1,4 +1,7 @@
 #pragma once
+#include "../Networking/independent.hpp"
+#include "../Networking/replay.hpp"
+#include <utility>
 #include "../Networking/validation_status.hpp"
 
 #ifndef ASIO_STANDALONE
@@ -40,6 +43,19 @@ public:
         result = m_Timer;
         return true;
     }
+    Lab::Independent IndependentStatus() {
+        std::scoped_lock lock(m_StatisticsMutex);
+        return m_Independent;
+    }
+    Lab::Bytes TakeReplay() {
+        std::scoped_lock lock(m_StatisticsMutex);
+        return std::exchange(m_Replay,Lab::Bytes{});
+    }
+    void RequestReplay(Lab::ReplayKey key) {
+        Lab::Bytes payload(sizeof(key));
+        std::memcpy(payload.data(),&key,sizeof(key));
+        QueuePacket(PacketType::ReplayRequest,payload);
+    }
     bool TakeValidation(Lab::Dashboard& result)
     {
         std::scoped_lock lock(m_StatisticsMutex);
@@ -66,7 +82,7 @@ public:
 private:
     void ReadHeader();
     void ReadPayload();
-    void QueuePacket(PacketType type);
+    void QueuePacket(PacketType type,const std::vector<uint8_t>& payload={});
     void WriteNext();
 
 private:
@@ -90,6 +106,8 @@ private:
     bool m_HasNewStatistics = false;
     Ancestry::Catalogue m_Catalogue;
     bool m_NewCatalogue = false;
+    Lab::Independent m_Independent;
+    Lab::Bytes m_Replay;
     Lab::Dashboard m_Validation;
     bool m_NewValidation = false;
 

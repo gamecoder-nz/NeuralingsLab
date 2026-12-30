@@ -19,6 +19,10 @@
 class Server
 {
 public:
+    using ReplayHandler = std::function<void(const std::vector<uint8_t>&,std::function<void(std::vector<uint8_t>)>)>;
+    // Install once, before Start().
+    void SetReplayHandler(ReplayHandler handler) { m_ReplayHandler=std::move(handler); }
+    void BroadcastIndependent(const std::vector<uint8_t>& data) { BroadcastPacket(PacketType::IndependentStatus,data); }
     using CommandHandler = std::function<void(PacketType)>;
 
     explicit Server(uint16_t port);
@@ -62,6 +66,7 @@ private:
 
     std::mutex m_HandlerMutex;
     CommandHandler m_CommandHandler;
+    ReplayHandler m_ReplayHandler;
 
     std::atomic<bool> m_Running = false;
 };

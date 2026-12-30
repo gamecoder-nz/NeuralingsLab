@@ -11,7 +11,7 @@ inline void DrawValidation(const Lab::Dashboard& d,bool connected,bool received,
         if(!received) ImGui::TextDisabled("Waiting for validation status...");
         else {
             ImGui::Text("Next check   After environment %llu",(unsigned long long)d.next);
-            ImGui::Text("Validated brains   %u      Queued   %u",d.promoted,d.queued);
+            ImGui::Text("Standard passes   %u      Queued   %u",d.promoted,d.queued);
             if(d.errors) ImGui::TextColored(ImVec4(1,.55f,.3f,1),"%u errors - check server log",d.errors);
             if(d.active && d.total) {
                 ImGui::Text("Testing #%llu     %u / %u trials",(unsigned long long)d.active,d.done,d.total);

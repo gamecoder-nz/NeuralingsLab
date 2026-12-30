@@ -130,6 +130,19 @@ void Client::ReadPayload()
                 }
             }
 
+            else if (static_cast<PacketType>(m_ReadHeader.Type) == PacketType::IndependentStatus)
+            {
+                Lab::Independent incoming;
+                if(incoming.Decode(m_ReadPayload)) {
+                    std::scoped_lock lock(m_StatisticsMutex);
+                    m_Independent=std::move(incoming);
+                }
+            }
+            else if (static_cast<PacketType>(m_ReadHeader.Type) == PacketType::ReplayData)
+            {
+                std::scoped_lock lock(m_StatisticsMutex);
+                m_Replay=std::move(m_ReadPayload);
+            }
             else if (static_cast<PacketType>(m_ReadHeader.Type) == PacketType::ValidationStatus)
             {
                 Lab::Dashboard incoming;
@@ -176,13 +189,13 @@ void Client::ReadPayload()
     );
 }
 
-void Client::QueuePacket(PacketType type)
+void Client::QueuePacket(PacketType type,const std::vector<uint8_t>& payload)
 {
     if (!m_Connected)
         return;
 
     auto packet = std::make_shared<std::vector<uint8_t>>(
-        NetworkProtocol::MakePacket(type)
+        NetworkProtocol::MakePacket(type,payload)
     );
 
     asio::post(m_IOContext, [this, packet]()

@@ -19,7 +19,10 @@ enum class PacketType : uint32_t
     StatisticsHistory = 8,
     BrainCatalogue = 9,
     TrainingTimer = 10,
-    ValidationStatus = 11
+    ValidationStatus = 11,
+    IndependentStatus = 12,
+    ReplayRequest = 13,
+    ReplayData = 14
 };
 
 struct PacketHeader
