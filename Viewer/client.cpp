@@ -130,6 +130,14 @@ void Client::ReadPayload()
                 }
             }
 
+            else if (static_cast<PacketType>(m_ReadHeader.Type) == PacketType::CollisionStatus)
+            {
+                Lab::CollisionStatus incoming;
+                if(incoming.Decode(m_ReadPayload)) {
+                    std::scoped_lock lock(m_StatisticsMutex);
+                    m_Diagnostics=incoming;
+                }
+            }
             else if (static_cast<PacketType>(m_ReadHeader.Type) == PacketType::IndependentStatus)
             {
                 Lab::Independent incoming;

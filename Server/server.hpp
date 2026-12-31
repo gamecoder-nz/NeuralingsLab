@@ -22,6 +22,7 @@ public:
     using ReplayHandler = std::function<void(const std::vector<uint8_t>&,std::function<void(std::vector<uint8_t>)>)>;
     // Install once, before Start().
     void SetReplayHandler(ReplayHandler handler) { m_ReplayHandler=std::move(handler); }
+    void BroadcastDiagnostics(const std::vector<uint8_t>& data) { BroadcastPacket(PacketType::CollisionStatus,data); }
     void BroadcastIndependent(const std::vector<uint8_t>& data) { BroadcastPacket(PacketType::IndependentStatus,data); }
     using CommandHandler = std::function<void(PacketType)>;
 

@@ -6,7 +6,8 @@
 
 class ReplayUI {
     Lab::Recording clip;
-    int world=430,brain=1797,seed=731013,tick=0;
+    Lab::Impact impact;
+    int world=660,brain=3103,seed=731003,tick=0;
     bool independent=false,waiting=false,playing=false,failed=false,zoom=false;
     float rate=1,partial=0;
     double started=0;
@@ -121,6 +122,17 @@ class ReplayUI {
         auto& f=clip.frames[tick];
         ImGui::Text("Energy %.1f   Speed %.1f   Good %d   Early %d   Turn %.2f   Accel %.2f   Eat %.2f",
                     f.Energy,f.Speed,f.GoodFoodCount,f.BadFoodCount,f.Outputs[0],f.Outputs[1],f.Outputs[2]);
+        if(clip.outcome==2 && impact.cell>=0) {
+            ImGui::Text("Impact speed %.1f -> %.1f   Cell %d   %s",impact.previous,impact.speed,impact.cell,
+                        impact.vertex==0?"Nose":impact.vertex==1?"Rear +Y":"Rear -Y");
+            if(impact.warning) {
+                if(ImGui::Button("First matching ray")) seek(end-impact.warning+1);
+                ImGui::SameLine();
+                ImGui::Text("%.3fs warning at %.1f units   Ray %+d degrees",impact.warning/60.,impact.distance,30*(impact.ray-3));
+            } else ImGui::TextDisabled("No matching ray in the last two seconds");
+            ImGui::Text("Final 0.5s | Peak turn %.2f   Brake %.2f   Food signal %s   Both sides close %s",
+                        impact.turn,impact.brake,impact.food?"yes":"no",impact.narrow?"yes":"no");
+        }
         Map();
     }
 public:
@@ -129,7 +141,13 @@ public:
         auto bytes=client.TakeReplay();
         if(!bytes.empty()) {
             waiting=false;failed=!clip.Decode(bytes);
-            if(!failed) {tick=0;partial=0;playing=false;}
+            if(!failed) {
+                tick=0;partial=0;playing=false;impact={};
+                if(clip.outcome==2) {
+                    try { impact=Lab::AnalyseImpact(clip); }
+                    catch(const std::exception&) { impact={}; }
+                }
+            }
         }
         if(waiting && (!client.IsConnected()||ImGui::GetTime()-started>90)) {waiting=false;failed=true;}
         if(panel) Panel(client);
@@ -147,6 +165,11 @@ public:
                 client.RequestReplay({uint32_t(world),uint32_t(brain),uint32_t(seed),uint32_t(independent)});
             }
             ImGui::EndDisabled();
+            ImGui::TextDisabled("World 660 / #3103");
+            for(int n:{731003,731005,731020}) {
+                ImGui::SameLine();
+                if(ImGui::Button(std::to_string(n).c_str())) {world=660;brain=3103;seed=n;independent=false;}
+            }
             ImGui::TextDisabled("Standard world 430");
             for(int id:{1797,1224}) for(int n:{731013,731020}) {
                 ImGui::SameLine();

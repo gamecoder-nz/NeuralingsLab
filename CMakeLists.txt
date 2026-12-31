@@ -107,7 +107,7 @@ target_link_libraries(NeuralingsTrainer PRIVATE NeuralingsCore)
 
 if(NEURALINGS_BUILD_TESTS)
     enable_testing()
-    foreach(name network_protocol world statistics countdown brain_library rotation validation spawn selection independent)
+    foreach(name network_protocol world statistics countdown brain_library rotation validation spawn selection independent collision)
         add_executable(test_${name} Tests/${name}_test.cpp)
         target_link_libraries(test_${name} PRIVATE NeuralingsCore NeuralingsNetworking Threads::Threads)
         if(MSVC)

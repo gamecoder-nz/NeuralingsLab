@@ -1,4 +1,5 @@
 #pragma once
+#include "../Networking/collision.hpp"
 #include "../Networking/independent.hpp"
 #include "../Networking/replay.hpp"
 #include <utility>
@@ -42,6 +43,10 @@ public:
             std::chrono::seconds(3)) return false;
         result = m_Timer;
         return true;
+    }
+    Lab::CollisionStatus DiagnosticsStatus() {
+        std::scoped_lock lock(m_StatisticsMutex);
+        return m_Diagnostics;
     }
     Lab::Independent IndependentStatus() {
         std::scoped_lock lock(m_StatisticsMutex);
@@ -106,6 +111,7 @@ private:
     bool m_HasNewStatistics = false;
     Ancestry::Catalogue m_Catalogue;
     bool m_NewCatalogue = false;
+    Lab::CollisionStatus m_Diagnostics;
     Lab::Independent m_Independent;
     Lab::Bytes m_Replay;
     Lab::Dashboard m_Validation;

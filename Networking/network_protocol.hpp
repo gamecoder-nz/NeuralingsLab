@@ -22,7 +22,8 @@ enum class PacketType : uint32_t
     ValidationStatus = 11,
     IndependentStatus = 12,
     ReplayRequest = 13,
-    ReplayData = 14
+    ReplayData = 14,
+    CollisionStatus = 15
 };
 
 struct PacketHeader

@@ -15,6 +15,7 @@
 
 #include "client.hpp"
 #include "replay_ui.hpp"
+#include "collision_ui.hpp"
 #include "statistics.hpp"
 #include "brain_library_ui.hpp"
 #include <chrono>
@@ -118,6 +119,7 @@ int main(int argc, char** argv)
 
     Lab::Dashboard dashboard;
     ReplayUI replay;
+    bool showDiagnostics=true;
     bool showValidation=true, receivedValidation=false;
     while (running)
     {
@@ -202,9 +204,11 @@ int main(int argc, char** argv)
         if (showBrains)
             DrawBrainLibrary(showBrains, catalogue, receivedCatalogue, client.IsConnected());
         if (client.TakeValidation(dashboard)) receivedValidation=true;
+        DrawDiagnostics(client,showDiagnostics,replay.open);
         replay.Draw(client);
         if (showValidation) DrawValidation(dashboard,client.IsConnected(),receivedValidation,showValidation);
         ImGui::Begin("Server");
+        ImGui::Checkbox("Collision diagnostics",&showDiagnostics);
         ImGui::Checkbox("Independent validation",&replay.panel);
         ImGui::Checkbox("Trial replay",&replay.open);
         ImGui::Checkbox("Training & validation",&showValidation);

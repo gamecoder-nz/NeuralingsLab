@@ -1,3 +1,4 @@
+#include "diagnostics.hpp"
 #include "holdout.hpp"
 #include "replay_service.hpp"
 #include "recheck.hpp"
@@ -110,6 +111,7 @@ int main(int argc, char** argv)
         if(recheck) Lab::Import240(group,world.EnvironmentNumber());
         Lab::Selector selection(group,archive,world.EnvironmentNumber());
         Lab::Validator validator(group);
+        Lab::Diagnostics diagnostics(group);
         Lab::Holdout holdout(group,world.EnvironmentNumber());
         auto replay=std::make_shared<Lab::ReplayService>(group);
         server.SetReplayHandler([replay](const auto& data,auto deliver) {
@@ -202,6 +204,7 @@ int main(int argc, char** argv)
                 const auto& selections=selection.History();
                 status.selection.assign(selections.size()>100 ? selections.end()-100 : selections.begin(),selections.end());
                 server.BroadcastValidation(status.Encode());
+                server.BroadcastDiagnostics(diagnostics.Status().Encode());
                 server.BroadcastIndependent(holdout.Status(world.EnvironmentNumber()).Encode());
             }
 
