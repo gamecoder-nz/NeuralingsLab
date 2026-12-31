@@ -87,7 +87,7 @@ float World::RunwayLength() const
         throw std::runtime_error("Invalid start speed or acceleration.");
     const float v = p.StartSpeed;
     if (!std::isfinite(v) || v < 0 || p.MinSpeed > 0 || !(p.Acceleration > 0))
-        throw std::runtime_error("Safe starts require forward speed, braking and zero minimum speed.");
+        throw std::runtime_error("Safe starts require forward speed, braking and a minimum speed at or below zero.");
     return 0.15f*v + v*v/(2*p.Acceleration);
 }
 

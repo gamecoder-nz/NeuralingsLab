@@ -1,7 +1,7 @@
 #include "diagnostics.hpp"
 #include "holdout.hpp"
 #include "replay_service.hpp"
-#include "recheck.hpp"
+#include "reverse_run.hpp"
 #include "validation.hpp"
 #include "server.hpp"
 #include "../Core/training_parameters.hpp"
@@ -38,20 +38,19 @@ int main(int argc, char** argv)
     constexpr auto SAVE_INTERVAL = std::chrono::minutes(5);
 
     bool runAsFastAsPossible = true;
-    bool create=false, recheck=false;
+    bool create=false;
     constexpr unsigned interval=Training::SecondsPerWorld;
     for(int i=1; i<argc; ++i) {
         std::string_view arg(argv[i]);
         if(arg=="--realtime") runAsFastAsPossible=false;
-        else if(arg=="--recheck-240") recheck=true;
         else if(arg=="--new") create=true;
         else if(arg!="--training") {
-            std::cerr<<"Usage: NeuralingsServer [--new | --recheck-240] [--realtime]\n";
+            std::cerr<<"Usage: NeuralingsServer [--new] [--realtime]\n";
             return 1;
         }
     }
 
-    if(create && recheck) return 1;
+
     std::signal(SIGINT, SignalHandler);
     std::signal(SIGTERM, SignalHandler);
 
@@ -64,12 +63,8 @@ int main(int argc, char** argv)
         std::atomic<bool> statisticsRequested = false;
         constexpr uint16_t port=5051;
         Server server(port);
-        if(create && fs::exists("Training") && !fs::is_empty("Training"))
-            throw std::runtime_error("--new requires an empty Training folder.");
-        if(!create && !fs::is_regular_file("Training/neuralings_save.json"))
-            throw std::runtime_error("Copy the previous Training folder here or use --new once for a fresh population.");
-        fs::create_directories("Training");
-        fs::current_path("Training");
+        fs::current_path(Lab::ReverseRun("Training",create));
+        std::cout<<"Phase 9.0 | Reverse movement | signed velocity -60 to +200\n";
         std::cout<<"Neuralings Lab, "<<interval<<" simulation seconds per environment.\n";
         std::cout << "Data folder: " << fs::current_path() << "\n";
         Config config;
@@ -105,10 +100,13 @@ int main(int argc, char** argv)
         double lastStatisticsTime = world.GetSimulationTime();
 
         Ancestry::BrainLibrary archive;
+        for(const auto& b:archive.Entries())
+            if(b.body[4]!=config.Neuralings.MinSpeed)
+                throw std::runtime_error("Movement mismatch in Reverse90 archive. Restore a matching backup.");
         if(!archive.Summary().healthy) throw std::runtime_error("Check the training archive before restarting.");
         std::cout << "Validation results: " << (fs::current_path() / "Validation" / LAB_CONDITIONS) << std::endl;
         const auto group=fs::path("Validation") / LAB_CONDITIONS;
-        if(recheck) Lab::Import240(group,world.EnvironmentNumber());
+
         Lab::Selector selection(group,archive,world.EnvironmentNumber());
         Lab::Validator validator(group);
         Lab::Diagnostics diagnostics(group);

@@ -111,9 +111,10 @@ void Neuraling::Think()
     m_HungerLevel = 1.0f - m_Energy / m_Config.Neuralings.MaxEnergy;
     m_HungerLevel = std::clamp(m_HungerLevel, 0.0f, 1.0f);
 
+    // Preserve the forward input exactly. Full reverse is -0.30 at -60/200.
     input[2] = std::clamp(
         m_Speed / m_Config.Neuralings.MaxSpeed,
-        0.0f,
+        -1.0f,
         1.0f
     );
     input[3] = m_HungerLevel;
@@ -276,7 +277,7 @@ void Neuraling::EvaluateFitness(float delta)
             delta;
     }
 
-    if (m_Speed < 10.0f)
+    if (std::abs(m_Speed) < 10.0f)
         m_Fitness -= m_Config.Simulation.SlowPenalty * delta;
     else
         m_Fitness += m_Config.Simulation.UpdateFitnessBonus * delta;

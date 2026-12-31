@@ -102,12 +102,15 @@ string(SHA256 fingerprint "${signature}-${eigen_version}")
 string(SUBSTRING "${fingerprint}" 0 16 group)
 target_compile_definitions(NeuralingsServer PRIVATE LAB_CONDITIONS=\"${group}-$<CONFIG>\")
 
+add_executable(NeuralingsCompare Trainer/compare.cpp)
+target_link_libraries(NeuralingsCompare PRIVATE NeuralingsCore)
+
 add_executable(NeuralingsTrainer Trainer/main.cpp)
 target_link_libraries(NeuralingsTrainer PRIVATE NeuralingsCore)
 
 if(NEURALINGS_BUILD_TESTS)
     enable_testing()
-    foreach(name network_protocol world statistics countdown brain_library rotation validation spawn selection independent collision)
+    foreach(name network_protocol world statistics countdown brain_library rotation validation spawn selection independent collision reverse)
         add_executable(test_${name} Tests/${name}_test.cpp)
         target_link_libraries(test_${name} PRIVATE NeuralingsCore NeuralingsNetworking Threads::Threads)
         if(MSVC)

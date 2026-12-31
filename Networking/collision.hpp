@@ -52,7 +52,9 @@ inline Impact AnalyseImpact(const Recording& r) {
         }
         if(last-i<30) {
             d.turn=std::max(d.turn,std::abs(b.Outputs[0]));
-            d.brake=std::max(d.brake,-b.Outputs[1]);
+            // Braking opposes current travel. Negative acceleration in reverse
+            // increases speed and must not be counted as braking.
+            if(a.Speed!=0) d.brake=std::max(d.brake,a.Speed<0?b.Outputs[1]:-b.Outputs[1]);
             d.turnCost+=std::abs(b.Outputs[0])/60.f;
             d.food|=b.Inputs[0]>0 || b.Inputs[1]!=0;
             auto close=[&](float p){return p>0 && (1-p)*r.sight<=1.5f*r.cell;};
@@ -62,21 +64,21 @@ inline Impact AnalyseImpact(const Recording& r) {
     return d;
 }
 struct CollisionSummary {
-    unsigned world{},independent{},count{},unseen{},late{},turn{},brake{},food{},narrow{};
+    unsigned world{},independent{},count{},unseen{},late{},turn{},brake{},food{},narrow{},reverseHits{};
     double speed{},lead{},distance{},cost{};
     void Add(const Impact& d,float penalty) {
-        ++count; speed+=d.speed; cost+=d.turnCost*penalty;
+        ++count; reverseHits+=d.speed<0; speed+=std::abs(d.speed); cost+=d.turnCost*penalty;
         if(d.warning) {lead+=d.warning/60.;distance+=d.distance;late+=d.warning<=15;}
         else ++unseen;
         turn+=d.turn>=.25f; brake+=d.brake>=.25f; food+=d.food; narrow+=d.narrow;
     }
     void Write(std::ostream& out) const {
         out<<world<<' '<<independent<<' '<<count<<' '<<unseen<<' '<<late<<' '<<turn<<' '
-           <<brake<<' '<<food<<' '<<narrow<<' '<<std::setprecision(16)<<speed<<' '<<lead<<' '<<distance<<' '<<cost<<'\n';
+           <<brake<<' '<<food<<' '<<narrow<<' '<<std::setprecision(16)<<speed<<' '<<lead<<' '<<distance<<' '<<cost<<' '<<reverseHits<<'\n';
     }
     bool Read(std::istream& in) {
         return (in>>world>>independent>>count>>unseen>>late>>turn>>brake>>food>>narrow
-                >>speed>>lead>>distance>>cost) && independent<=1 && unseen<=count && late<=count-unseen
+                >>speed>>lead>>distance>>cost>>reverseHits) && reverseHits<=count && independent<=1 && unseen<=count && late<=count-unseen
                 && turn<=count && brake<=count && food<=count && narrow<=count;
     }
 };

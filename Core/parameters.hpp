@@ -43,7 +43,7 @@ struct NeuralingsParameters
     float Acceleration = 400.0f;
     float TurningForce = 6.0f;
 
-    float MinSpeed = 0.0f;
+    float MinSpeed = -60.0f; // signed speed along the heading
     float MaxSpeed = 200.0f;
 
     float MaxEnergy = 100.0f;

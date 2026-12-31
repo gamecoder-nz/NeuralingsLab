@@ -175,7 +175,7 @@ public:
         fs::create_directories(root);
         auto settings=Output(root/"settings.tmp");
         Config c;
-        settings<<"Seed "<<Training::Seed<<"\nTrials "<<Training::Trials<<"\nSeconds "<<Training::Seconds
+        settings<<"MinSpeed "<<c.Neuralings.MinSpeed<<"\nMaxSpeed "<<c.Neuralings.MaxSpeed<<"\nSeed "<<Training::Seed<<"\nTrials "<<Training::Trials<<"\nSeconds "<<Training::Seconds
                 <<"\nSurvival % "<<Training::SurvivalPercent<<"\nFed % "<<Training::FedPercent
                 <<"\nAccuracy % "<<Training::AccuracyPercent<<"\nFood "<<c.World.FoodAmount
                 <<"\nWorld "<<c.World.Dimensions.x()<<' '<<c.World.Dimensions.y()

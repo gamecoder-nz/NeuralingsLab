@@ -1,6 +1,7 @@
 #pragma once
 #include "world_snapshot.hpp"
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -34,7 +35,7 @@ inline StatisticsSample CalculateStatistics(const WorldSnapshot& world)
         s.AverageAge += n.Age;
         s.MaxAge = std::max(s.MaxAge, static_cast<double>(n.Age));
         s.AverageEnergy += n.Energy;
-        s.AverageSpeed += n.Speed;
+        s.AverageSpeed += std::abs(n.Speed);
         s.GoodFoodCount += static_cast<uint64_t>(std::max(0, n.GoodFoodCount));
         s.BadFoodCount += static_cast<uint64_t>(std::max(0, n.BadFoodCount));
     }

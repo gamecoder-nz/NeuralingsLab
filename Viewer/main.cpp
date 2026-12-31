@@ -48,7 +48,8 @@ namespace
             vertices[i].position.y = neuraling.Y + ry;
             vertices[i].color = selected
                 ? SDL_FColor{0.2f, 0.6f, 1.0f, 1.0f}
-                : SDL_FColor{1.0f, 1.0f, 0.0f, 1.0f};
+                : neuraling.Speed<0 ? SDL_FColor{1.f,0.42f,0.12f,1.f}
+                                    : SDL_FColor{1.0f, 1.0f, 0.0f, 1.0f};
         }
 
         SDL_RenderGeometry(renderer, nullptr, vertices, 3, nullptr, 0);
@@ -205,7 +206,7 @@ int main(int argc, char** argv)
             DrawBrainLibrary(showBrains, catalogue, receivedCatalogue, client.IsConnected());
         if (client.TakeValidation(dashboard)) receivedValidation=true;
         DrawDiagnostics(client,showDiagnostics,replay.open);
-        replay.Draw(client);
+        replay.Draw(client,dashboard);
         if (showValidation) DrawValidation(dashboard,client.IsConnected(),receivedValidation,showValidation);
         ImGui::Begin("Server");
         ImGui::Checkbox("Collision diagnostics",&showDiagnostics);
@@ -268,7 +269,7 @@ int main(int argc, char** argv)
                 ImGui::Text("Age: %.2f", selected->Age);
                 ImGui::Text("Energy: %.2f", selected->Energy);
                 ImGui::Text("Hunger: %.3f", selected->Hunger);
-                ImGui::Text("Speed: %.2f", selected->Speed);
+                ImGui::Text("Velocity: %+.2f   %s", selected->Speed, selected->Speed<0?"Reverse":selected->Speed>0?"Forward":"Stopped");
                 ImGui::Text("Good food: %d", selected->GoodFoodCount);
                 ImGui::Text("Bad food: %d", selected->BadFoodCount);
 
@@ -276,7 +277,7 @@ int main(int argc, char** argv)
                 {
                     static const char* names[13] =
                     {
-                        "Food Distance", "Food Direction", "Speed", "Hunger",
+                        "Food Distance", "Food Direction", "Signed velocity", "Hunger",
                         "Ray -90", "Ray -60", "Ray -30", "Ray 0",
                         "Ray +30", "Ray +60", "Ray +90",
                         "Reserved 1", "Reserved 2"

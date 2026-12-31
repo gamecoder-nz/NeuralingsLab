@@ -18,7 +18,7 @@ int main()
     a.Fitness = -100; b.Fitness = -50;
     a.Age = 20; b.Age = 60;
     a.Energy = 80; b.Energy = 20;
-    a.Speed = 30; b.Speed = 50;
+    a.Speed = -30; b.Speed = 50;
     a.GoodFoodCount = 2; b.GoodFoodCount = 3;
     a.BadFoodCount = 1; b.BadFoodCount = 2;
     world.Neuralings = {a,b};

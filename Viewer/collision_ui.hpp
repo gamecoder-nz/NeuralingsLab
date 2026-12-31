@@ -9,6 +9,7 @@ inline void DrawImpactSummary(const char* label,const Lab::CollisionSummary& s) 
     if(!s.count) return;
     auto pct=[&](unsigned n){return 100.*n/s.count;};
     unsigned seen=s.count-s.unseen;
+    ImGui::Text("Reversing at impact %u (%.1f%%)",s.reverseHits,pct(s.reverseHits));
     ImGui::Text("Mean impact speed %.1f   Steering cost %.1f",s.speed/s.count,s.cost/s.count);
     ImGui::Text("No matching ray %.1f%%   Late warning %.1f%%",pct(s.unseen),pct(s.late));
     if(seen) ImGui::Text("When seen: %.3fs lead   %.1f units away",s.lead/seen,s.distance/seen);
@@ -29,7 +30,7 @@ inline void DrawDiagnostics(Client& client,bool& show,bool& replay) {
         if(s.active && s.total) ImGui::ProgressBar(float(s.done)/s.total);
         if(s.errors) ImGui::TextColored({1,.55f,.3f,1},"%u errors | see server console",s.errors);
         DrawImpactSummary("Standard",s.standard);
-        if(s.standard.world!=660) DrawImpactSummary("Baseline",s.baseline);
+        if(s.baseline.world && s.standard.world!=s.baseline.world) DrawImpactSummary("First standard",s.baseline);
         DrawImpactSummary("Independent",s.holdout);
         ImGui::Separator();
         ImGui::TextWrapped("Percentages cover collisions only. Warning uses the first ray reaching the struck cell in the last 2 seconds. Late means 0.25s or less.");

@@ -19,7 +19,8 @@ static int drive(const World& w,const Neuraling& n,int delay,float steering) {
     for(int tick=1;tick<=3600;++tick) {
         h+=steering*cfg.TurningForce*dt;
         if(tick>delay) v-=cfg.Acceleration*dt;
-        v=std::clamp(v,cfg.MinSpeed,cfg.MaxSpeed);
+        // The safe-start test deliberately brakes to rest without going past zero.
+        v=std::clamp(v,0.f,cfg.MaxSpeed);
         Eigen::Vector2f forward(std::cos(h),std::sin(h)),side(-forward.y(),forward.x());
         p+=forward*v*dt;
         if(w.IsSolid(p+5*forward)||w.IsSolid(p-5*forward+3*side)||w.IsSolid(p-5*forward-3*side)) return tick;

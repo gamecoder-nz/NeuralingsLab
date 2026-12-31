@@ -63,7 +63,7 @@ class Diagnostics {
     std::jthread worker;
     void Publish(const CollisionSummary& d) {
         std::lock_guard lock(mutex);
-        if(!d.independent && d.world==660) status.baseline=d;
+        if(!d.independent && (!status.baseline.world || d.world<status.baseline.world)) status.baseline=d;
         auto& latest=d.independent?status.holdout:status.standard;
         if(latest.world<d.world) latest=d;
     }
@@ -130,14 +130,11 @@ class Diagnostics {
                         unsigned w=0;
                         auto end=n.data()+n.size();
                         auto p=std::from_chars(n.data()+prefix.size(),end,w);
-                        if(p.ec!=std::errc{} || p.ptr!=end || w<(ind?650u:660u) || finished.contains({w,ind})) continue;
+                        if(p.ec!=std::errc{} || p.ptr!=end || !w || finished.contains({w,ind})) continue;
                         if(fs::is_regular_file((ind?e.path():e.path()/"results")/"trials.csv")) jobs.emplace(w,ind);
                     }
                 }
-                // Prefer the baseline, then process other completed checkpoints in order.
-                if(jobs.erase({660,false})) jobs.emplace(0,false);
                 for(auto job:jobs) {
-                    if(!job.first) job.first=660;
                     if(stop.stop_requested()) return;
                     try {Process(job,stop);}
                     catch(const std::exception& e) {

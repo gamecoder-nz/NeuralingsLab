@@ -49,6 +49,10 @@ namespace StatisticsUI
             ImGui::Text("Average age: %.1f s | Oldest: %.1f s", s.AverageAge, s.MaxAge);
             ImGui::Text("Average energy: %.2f", s.AverageEnergy);
             ImGui::Text("Average speed: %.2f", s.AverageSpeed);
+            auto reversing=std::count_if(world->Neuralings.begin(),world->Neuralings.end(),
+                [](const auto& n){return n.Speed<0;});
+            ImGui::Text("Reversing now (orange): %d / %u (%.1f%%)",int(reversing),s.Population,
+                        100.0*reversing/s.Population);
             ImGui::Text("Food eaten correctly: %llu", static_cast<unsigned long long>(s.GoodFoodCount));
             ImGui::Text("Food eaten too early: %llu", static_cast<unsigned long long>(s.BadFoodCount));
             const double total = static_cast<double>(s.GoodFoodCount) + s.BadFoodCount;

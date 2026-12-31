@@ -7,7 +7,7 @@
 class ReplayUI {
     Lab::Recording clip;
     Lab::Impact impact;
-    int world=660,brain=3103,seed=731003,tick=0;
+    int world=0,brain=0,seed=731001,tick=0;
     bool independent=false,waiting=false,playing=false,failed=false,zoom=false;
     float rate=1,partial=0;
     double started=0;
@@ -120,10 +120,10 @@ class ReplayUI {
         if(ImGui::SliderInt("##tick",&tick,0,end,"Frame %d")) seek(tick);
         ImGui::SameLine();ImGui::Text("%.3f s",tick/60.);
         auto& f=clip.frames[tick];
-        ImGui::Text("Energy %.1f   Speed %.1f   Good %d   Early %d   Turn %.2f   Accel %.2f   Eat %.2f",
+        ImGui::Text("Energy %.1f   Velocity %+.1f   Good %d   Early %d   Turn %.2f   Accel %.2f   Eat %.2f",
                     f.Energy,f.Speed,f.GoodFoodCount,f.BadFoodCount,f.Outputs[0],f.Outputs[1],f.Outputs[2]);
         if(clip.outcome==2 && impact.cell>=0) {
-            ImGui::Text("Impact speed %.1f -> %.1f   Cell %d   %s",impact.previous,impact.speed,impact.cell,
+            ImGui::Text("Impact velocity %+.1f -> %+.1f   Cell %d   %s",impact.previous,impact.speed,impact.cell,
                         impact.vertex==0?"Nose":impact.vertex==1?"Rear +Y":"Rear -Y");
             if(impact.warning) {
                 if(ImGui::Button("First matching ray")) seek(end-impact.warning+1);
@@ -137,7 +137,7 @@ class ReplayUI {
     }
 public:
     bool panel=true,open=false;
-    void Draw(Client& client) {
+    void Draw(Client& client,const Lab::Dashboard& dashboard) {
         auto bytes=client.TakeReplay();
         if(!bytes.empty()) {
             waiting=false;failed=!clip.Decode(bytes);
@@ -165,17 +165,14 @@ public:
                 client.RequestReplay({uint32_t(world),uint32_t(brain),uint32_t(seed),uint32_t(independent)});
             }
             ImGui::EndDisabled();
-            ImGui::TextDisabled("World 660 / #3103");
-            for(int n:{731003,731005,731020}) {
+            if(!dashboard.history.empty()) {
+                if(ImGui::Button("Latest standard winner")) {
+                    const auto& best=dashboard.history.back();
+                    world=int(best.environment);brain=int(best.bestId);seed=int(dashboard.firstSeed);independent=false;
+                }
                 ImGui::SameLine();
-                if(ImGui::Button(std::to_string(n).c_str())) {world=660;brain=3103;seed=n;independent=false;}
-            }
-            ImGui::TextDisabled("Standard world 430");
-            for(int id:{1797,1224}) for(int n:{731013,731020}) {
-                ImGui::SameLine();
-                auto name="#"+std::to_string(id)+" / "+std::to_string(n);
-                if(ImGui::Button(name.c_str())) {world=430;brain=id;seed=n;independent=false;}
-            }
+                ImGui::TextDisabled("Select a seed, then Load");
+            } else ImGui::TextDisabled("Awaiting first standard checkpoint");
             if(waiting) ImGui::TextDisabled("Recording trial on server...");
             if(failed) ImGui::TextWrapped("Replay unavailable. Check the archived world, brain and seed, connection and server log.");
             if(!clip.frames.empty()) Controls();
